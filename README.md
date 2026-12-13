@@ -1,37 +1,46 @@
-# mm-bot — 24/7 Messenger reply bot (Burmese)
+# mm-bot — 24/7 Burmese Messenger Bot
 
-## Setup overview
+[![CI](https://github.com/Pream-toki/messenger-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Pream-toki/messenger-bot/actions/workflows/ci.yml)
 
-| Item | Value |
+Serverless Facebook Page Messenger assistant built on **Cloudflare Workers + D1 + KV** with Gemini primary + Groq fallback, a private `/admin` dashboard, `/pay` receipt verification, and a natural-language Telegram admin bot.
+
+## Architecture
+
+```
+Messenger Webhook (/webhook, HMAC-SHA256) ─┐
+Cron Inbox Poller (*/1 * * * *)            ├─▶ Deterministic Router (directAnswer)
+Telegram Admin (/tg, secret + admin ID)   ─┘        │ (miss)
+                                                    ▼
+                                         Gemini 2.5/3.5 ─▶ Groq Fallback
+                                                    │
+                                                    ▼
+                                      D1 (leads, students, payments) + KV (cache, facts)
+```
+
+## Key Features
+
+| Module | Purpose |
 |---|---|
-| Webhook URL | `https://<your-worker>.workers.dev/webhook` |
-| Verify token | `<YOUR_VERIFY_TOKEN>` |
-| Meta app | Messenger API app (`YOUR_APP_ID`) |
-| Page | Facebook Page (`YOUR_PAGE_ID` — set in `wrangler.toml` from `wrangler.example.toml`) |
-| Webhook fields | `messages`, `messaging_postbacks` |
-| Cloudflare | Workers + KV (`CHAT_KV`) + D1 (`DB`) |
+| [src/index.js](src/index.js) | Webhook verification, cron poller, deterministic Q&A, Gemini/Groq failover, Telegram admin agent. |
+| [src/db.js](src/db.js) | D1 queries for students, leads, follow-ups, payments, and image metadata. |
+| [src/admin.js](src/admin.js) | Single-file `/admin` UI (token-gated, CSP-protected, CSV export, live KV facts editor). |
+| [src/pay.js](src/pay.js) | Rate-limited `/pay` page + receipt vision verification. |
+| [src/config.js](src/config.js) | Prompt-injection guard (`BLOCK_PATTERNS`), secret redaction (`SECRET_SHAPES`), rate limits. |
+| [SECURITY.md](SECURITY.md) | STRIDE threat model and trust boundaries. |
 
-Real Messenger test on 2026-12-12: `ဈေးနှုန်း ဘယ်လောက်လဲ` got the correct GED/Pre-GED price answer in Burmese in about 2 seconds.
+## Local & CI Verification
 
-Known quirk: this network cannot open `*.workers.dev` over HTTPS (the ISP breaks TLS on those hostnames). Meta's servers reach it without a problem, so the bot works. Test from this machine with `http://mm-bot.posmart-bot.workers.dev/webhook` only.
+```bash
+npm ci
+npm run check:secrets   # 0-dependency secret scanner
+npm test                # 25 unit & integration tests
+```
 
-Bot answers messages on a Facebook Page. It runs on Cloudflare Workers, so no phone or laptop has to stay on. It uses your Gemini API key and a short list of page facts.
+## Setup Overview
 
-## What is here
-
-| File | What it does |
-|---|---|
-| `src/index.js` | The bot. Webhook, Gemini call, Send API, safety checks. |
-| `src/facts.js` | **Your page facts in Burmese.** The bot may only say what is in here. |
-| `test/worker.test.mjs` | Tests. Run `npm test`. |
-| `wrangler.toml` | Worker name and public settings. |
-| `.dev.vars.example` | Names of the secrets. Copy to `.dev.vars` for local runs. |
-
-## Cost
-
-- Cloudflare Workers free plan: webhook, 24/7, no device.
-- Gemini Flash: one short prompt per message. Cheap answer cache is built in.
-- Thinking is turned off (`thinkingBudget: 0`) to save tokens and time.
+1. Copy `wrangler.example.toml` to `wrangler.toml` and fill your `PAGE_ID`, KV namespace ID, and D1 database ID.
+2. Copy `.dev.vars.example` to `.dev.vars` for local dev (`npx wrangler dev`).
+3. Apply D1 migrations (`migrations/0001_init.sql` through `0005_images.sql`).
 
 ## Step 1 — Meta app (once)
 
@@ -78,7 +87,7 @@ Set `PAGE_NAME` in `wrangler.toml` to your page name before deploy. It is only u
 
 ## Edit the facts and the tone live (admin page)
 
-Open `https://mm-bot.posmart-bot.workers.dev/admin`. Paste the **ADMIN_TOKEN** once.
+Open `https://<your-worker>.workers.dev/admin`. Paste your **ADMIN_TOKEN** once.
 
 | Tab | What you can do |
 |---|---|
