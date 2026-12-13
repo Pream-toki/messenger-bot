@@ -1,0 +1,18 @@
+# Copy this file to .dev.vars and fill in real values.
+# .dev.vars is gitignored. Never commit it.
+
+VERIFY_TOKEN=make-up-a-random-word
+APP_SECRET=
+PAGE_TOKEN=
+GEMINI_API_KEY=
+GROQ_API_KEY=
+ADMIN_TOKEN=
+TELEGRAM_TOKEN=
+TELEGRAM_ADMIN_ID=
+TELEGRAM_SECRET=
+HANDOFF_PHONE=+959 979 458090
+OWNER_PSID=
+PAGE_NAME=PO Smart Education
+MODEL=gemini-3.5-flash-lite
+GROQ_MODEL=openai/gpt-oss-120b
+MAX_REPLY_CHARS=900
